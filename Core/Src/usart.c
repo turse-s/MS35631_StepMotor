@@ -19,11 +19,13 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "usart.h"
+#include <string.h>
 
 /* USER CODE BEGIN 0 */
 
 /* USER CODE END 0 */
 
+sUart uart1;
 UART_HandleTypeDef huart1;
 DMA_HandleTypeDef hdma_usart1_rx;
 DMA_HandleTypeDef hdma_usart1_tx;
@@ -56,6 +58,25 @@ void MX_USART1_UART_Init(void)
 
   /* USER CODE END USART1_Init 2 */
 
+}
+
+
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
+{
+    uint16_t copy_len = 0;
+    if (huart->Instance == USART1)
+    {
+        copy_len = (Size > UART_RX_BUF_SIZE) ? UART_RX_BUF_SIZE : Size;
+        // 将DMA接收缓冲区中的数据存入环形缓冲区
+        for (uint16_t i = 0; i < copy_len; i++) {
+            uart1.rxBuf[i] = uart1.ringBuf[i];
+        }
+        uart1.rxCnt = copy_len;
+        uart1.frameReady = 1;
+        // 重新启动 DMA 接收，等待下一帧
+        HAL_UARTEx_ReceiveToIdle_DMA(huart, uart1.ringBuf, UART_RX_BUF_SIZE);
+        __HAL_DMA_DISABLE_IT(huart->hdmarx, DMA_IT_HT);
+    }
 }
 
 void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)
@@ -123,11 +144,13 @@ void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)
     __HAL_LINKDMA(uartHandle,hdmatx,hdma_usart1_tx);
     
     /* DMA1_Channel4_IRQn interrupt configuration */
-    HAL_NVIC_SetPriority(DMA1_Channel4_IRQn, 0, 0);
+    HAL_NVIC_SetPriority(DMA1_Channel4_IRQn, 2, 0);
     HAL_NVIC_EnableIRQ(DMA1_Channel4_IRQn);
+    HAL_NVIC_SetPriority(DMA1_Channel5_IRQn, 2, 0);
+    HAL_NVIC_EnableIRQ(DMA1_Channel5_IRQn);
 
     /* USART1 interrupt Init */
-    HAL_NVIC_SetPriority(USART1_IRQn, 0, 0);
+    HAL_NVIC_SetPriority(USART1_IRQn, 3, 0);
     HAL_NVIC_EnableIRQ(USART1_IRQn);
   /* USER CODE BEGIN USART1_MspInit 1 */
 
@@ -166,6 +189,21 @@ void HAL_UART_MspDeInit(UART_HandleTypeDef* uartHandle)
 }
 
 /* USER CODE BEGIN 1 */
+
+/* USER CODE BEGIN 1 */
+
+/**
+  * @brief  阻塞方式发送字符串 (用于状态回读, 避免依赖printf重定向)
+  * @param  str: 以'\0'结尾的字符串指针
+  * @retval None
+  */
+void USART1_SendString(const char *str, UART_HandleTypeDef* huart)
+{
+  if (str != NULL)
+  {
+    HAL_UART_Transmit_DMA(huart, (uint8_t *)str, strlen(str));
+  }
+}
 
 /* USER CODE END 1 */
 

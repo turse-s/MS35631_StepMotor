@@ -24,6 +24,8 @@
 #include "tim.h"
 #include "usart.h"
 #include "gpio.h"
+#include "motor.h"
+#include "led.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -90,17 +92,31 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_CAN_Init();
-  MX_TIM4_Init();
+//  MX_TIM4_Init();
+  LED_GPIO_Init();
   MX_USART1_UART_Init();
+  HAL_UARTEx_ReceiveToIdle_DMA(&huart1, uart1.ringBuf, UART_RX_BUF_SIZE);
+  __HAL_DMA_DISABLE_IT(huart1.hdmarx, DMA_IT_HT);
   /* USER CODE BEGIN 2 */
-
+  Motor_Init();
+//  HAL_TIM_Base_Start_IT(&htim4);
   /* USER CODE END 2 */
+  
 
+    Motor_MoveAngle(0, 360);
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
     /* USER CODE END WHILE */
+//      if (uart1.frameReady ==1) 
+//            Motor_ParseCommand(&uart1, &peMsg);
+      
+//      Motor_MoveAngle(0, 90);
+      
+      Motor_ProcessOne(0);
+      
+      HAL_Delay(5);
 
     /* USER CODE BEGIN 3 */
   }

@@ -31,11 +31,57 @@ extern "C" {
 
 /* USER CODE END Includes */
 
+typedef enum
+{
+    GPIO_A = (unsigned int)GPIOA,
+    GPIO_B = (unsigned int)GPIOB,
+    GPIO_C = (unsigned int)GPIOC,
+} eGpioPort;
+
+// gpio pin
+typedef enum
+{
+    GPIO_0 = GPIO_PIN_0,
+    GPIO_1 = GPIO_PIN_1,
+    GPIO_2 = GPIO_PIN_2,
+    GPIO_3 = GPIO_PIN_3,
+    GPIO_4 = GPIO_PIN_4,
+    GPIO_5 = GPIO_PIN_5,
+    GPIO_6 = GPIO_PIN_6,
+    GPIO_7 = GPIO_PIN_7,
+    GPIO_8 = GPIO_PIN_8,
+    GPIO_9 = GPIO_PIN_9,
+    GPIO_10 = GPIO_PIN_10,
+    GPIO_11 = GPIO_PIN_11,
+    GPIO_12 = GPIO_PIN_12,
+    GPIO_13 = GPIO_PIN_13,
+    GPIO_14 = GPIO_PIN_14,
+    GPIO_15 = GPIO_PIN_15,
+} eGpioPin;
+
+// gpio status
+typedef enum
+{
+    GPIO_LOW = GPIO_PIN_RESET,
+    GPIO_HIGH = GPIO_PIN_SET,
+} eGpioSta;
+
+
+typedef struct
+{
+    eGpioPort port;
+    eGpioPin pin;
+    eGpioSta sta;
+} sGpio;
+
+
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */
 
 void MX_GPIO_Init(void);
+int gpioRead(sGpio *gpio);
+int gpioWrite(sGpio *gpio);
 
 /* USER CODE BEGIN Prototypes */
 

@@ -38,6 +38,31 @@
         * EVENT_OUT
         * EXTI
 */
+
+/******************************************************************************
+* @brief  gpio read status
+* @param  *gpio: gpio
+* @retval 0: ok; other: err;
+*******************************************************************************/
+int gpioRead(sGpio *gpio)
+{
+    gpio->sta = (eGpioSta)HAL_GPIO_ReadPin((GPIO_TypeDef*)gpio->port, gpio->pin);
+
+    return 0;
+}
+
+/******************************************************************************
+* @brief  gpio write status
+* @param  *gpio: gpio
+* @retval 0: ok; other: err;
+*******************************************************************************/
+int gpioWrite(sGpio *gpio)
+{
+    HAL_GPIO_WritePin((GPIO_TypeDef*)gpio->port, gpio->pin, (GPIO_PinState)gpio->sta);
+
+    return 0;
+}
+
 void MX_GPIO_Init(void)
 {
 
@@ -71,7 +96,7 @@ void MX_GPIO_Init(void)
                           |GPIO_PIN_11;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
 }

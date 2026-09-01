@@ -31,11 +31,26 @@ extern "C" {
 
 /* USER CODE END Includes */
 
-extern UART_HandleTypeDef huart1;
-
 /* USER CODE BEGIN Private defines */
+#define UART_RX_BUF_SIZE        512
+#define UART_TX_BUF_SIZE        512
 
 /* USER CODE END Private defines */
+
+typedef struct
+{
+    unsigned char num;
+    unsigned char frameReady; 
+    unsigned short txCnt;
+    unsigned char txBuf[UART_TX_BUF_SIZE + 1];
+    unsigned short rxCnt;
+    unsigned char rxBuf[UART_RX_BUF_SIZE + 1];
+
+    unsigned char ringBuf[UART_RX_BUF_SIZE +1];
+} sUart;
+
+extern sUart uart1;
+extern UART_HandleTypeDef huart1;
 
 void MX_USART1_UART_Init(void);
 
