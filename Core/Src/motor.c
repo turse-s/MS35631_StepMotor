@@ -96,13 +96,13 @@ void Motor_Init(void)
   {
     hMotor[i].Pin          = PinCfg[i];
     hMotor[i].State        = MOTOR_STATE_IDLE;
-    hMotor[i].StopMode     = MOTOR_STOP_HOLD;
+    hMotor[i].StopMode     = MOTOR_STOP_RELEASE;
     hMotor[i].StepsRemain  = 0;
     hMotor[i].Direction    = MOTOR_DIR_CW;
-    hMotor[i].SpeedMs      = 2U;
+    hMotor[i].SpeedMs      = 5U;
     hMotor[i].SpeedCounter = 0U;
     hMotor[i].CurrentStep  = 0U;
-    hMotor[i].StepAngle    = 0.45f;
+    hMotor[i].StepAngle    = 0.107f;
 
     /* 按第0拍输出, 建立初始保持状态 */
     Motor_SetPhase(i, hMotor[i].CurrentStep);
@@ -316,6 +316,8 @@ void Motor_ParseCommand(sUart *bus, sCommRqMsg *rqMsg)
     int32_t speed = 0;
 //    unsigned long checksum = 0;
     uart1.frameReady = 0;
+    uint8_t calcCs = 0;
+    sMotorCmd c = {0};
     
     memset(rqMsg->rqData, 0, sizeof(rqMsg->rqData));
     memmove(rqMsg->rqData, bus->rxBuf, bus->rxCnt);
@@ -331,46 +333,66 @@ void Motor_ParseCommand(sUart *bus, sCommRqMsg *rqMsg)
     rqMsg->index += 2;
     rqMsg->checksum = rqMsg->rqData[rqMsg->index++];
 
-  if (rqMsg->motorId >= MOTOR_NUM)
-  {
-    return;                                /* 编号越界保护 */
-  }
+    calcCs = rqMsg->rqData[0];
+    for (uint8_t i = 1; i < 7; i++) {
+        calcCs ^= rqMsg->rqData[i];
+    }
+    if (calcCs != rqMsg->checksum) {
+        /* 校验失败, 丢弃该帧 */
+        return;
+    }
 
-  switch (rqMsg->cmd)
-  {
-    case 'A':   /* 角度控制指令 */
-      Motor_MoveAngle(rqMsg->motorId, (float)rqMsg->data2);
-      break;
-    case 'F':   /* 正转指定步数 */
-      Motor_MoveSteps(rqMsg->motorId, (int32_t)rqMsg->data2, MOTOR_DIR_CW);
-      break;
-    case 'R':   /* 反转指定步数 */
-      Motor_MoveSteps(rqMsg->motorId, (int32_t)rqMsg->data2, MOTOR_DIR_CCW);
-      break;
-    case 'V':   /* 速度设置, 单位ms/步 */
-      speed = (int32_t)rqMsg->data2;
-      if ((speed >= 1) && (speed <= 255)) {
-        hMotor[rqMsg->motorId].SpeedMs = (uint8_t)speed;
-      }
-      break;
-    case 'S':   /* 停止指令 */
-      Motor_Stop(rqMsg->motorId);
-      break;
-    case 'O':   /* 立即脱机: 0%电流, 无保持力矩, 不发热 */
-      hMotor[rqMsg->motorId].StopMode = MOTOR_STOP_RELEASE;
-      Motor_Stop(rqMsg->motorId);
-      break;
-    case 'H':   /* 切换为保持模式: 之后停止时锁轴 */
-      hMotor[rqMsg->motorId].StopMode = MOTOR_STOP_HOLD;
-      break;
-    case '?':   /* 状态回读 */
-//      Motor_ReportStatus(idx);
-      break;
-    default:    /* 未知指令, 忽略 */
-      break;
-  }
-  
-//  uart1.frameReady = 0;
+    /* 帧头检查 */
+    if (rqMsg->header != 0xAA) {
+        return;
+    }
+
+    if (rqMsg->motorId >= MOTOR_NUM) {
+        return;
+    }
+
+    c.cmd     = rqMsg->rqData[4];                /* cmd低字节, 见下方说明 */
+    c.motorId = rqMsg->rqData[5];
+    c.data2   = (uint16_t)((rqMsg->rqData[6] << 8) | rqMsg->rqData[7 - 1 + 1]);
+    Motor_ExecCommand(&c);
+}
+
+void Motor_ParseCanMsg(const sCanMsg *m)
+{
+    sMotorCmd c = {0};
+
+    if (m->frameFormat != 0U || m->remoteTransReq != 0U) return;  /* 只要标准数据帧 */
+    if (m->id < 0x100U || m->id > 0x101U)                return;  /* 0x100/0x101 */
+    if (m->dataLenCode < 3U)                             return;
+
+    c.cmd     = m->data[0];                          /* CAN: [0]=cmd [1..2]=data2 */
+    c.motorId = (uint8_t)(m->id - 0x100U);           /* ★CAN的电机号在ID里, 不在数据里 */
+    c.data2   = (uint16_t)((m->data[1] << 8) | m->data[2]);
+    Motor_ExecCommand(&c);
+}
+
+void Motor_ExecCommand(const sMotorCmd *c)
+{
+    int32_t speed;
+
+    if (c->motorId >= MOTOR_NUM) return;        /* 两侧共用的合法性检查也放这 */
+
+    switch (c->cmd)
+    {
+    case 'A': Motor_MoveAngle(c->motorId, (float)c->data2); break;
+    case 'F': Motor_MoveSteps(c->motorId, (int32_t)c->data2, MOTOR_DIR_CW); break;
+    case 'R': Motor_MoveSteps(c->motorId, (int32_t)c->data2, MOTOR_DIR_CCW); break;
+    case 'V':
+        speed = (int32_t)c->data2;
+        if ((speed >= 1) && (speed <= 255))
+            hMotor[c->motorId].SpeedMs = (uint8_t)speed;
+        break;
+    case 'S': Motor_Stop(c->motorId); break;
+    case 'O': hMotor[c->motorId].StopMode = MOTOR_STOP_RELEASE; Motor_Stop(c->motorId); break;
+    case 'H': hMotor[c->motorId].StopMode = MOTOR_STOP_HOLD; break;
+    case '?': /* Motor_ReportStatus(c->motorId); */ break;
+    default:  break;
+    }
 }
 
 /**

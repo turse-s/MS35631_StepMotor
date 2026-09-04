@@ -20,6 +20,7 @@ extern "C" {
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "usart.h"
+#include "can.h"
 
 /* Exported constants --------------------------------------------------------*/
 #define MOTOR_NUM           2
@@ -103,6 +104,13 @@ typedef struct
     unsigned char sensor_num;
     unsigned char rqData[COMM_MSG_LENGTH_MAX];
 } sCommRqMsg;
+
+typedef struct
+{
+    uint8_t  cmd;       /* 'A','F','R','V','S','O','H','?' */
+    uint8_t  motorId;
+    uint16_t data2;
+} sMotorCmd;
 /* Exported variables prototypes ---------------------------------------------*/
 extern Motor_HandleTypeDef hMotor[MOTOR_NUM];     /*!< µç»ú1¾ä±ú */
 extern sCommRqMsg peMsg;
@@ -115,6 +123,7 @@ void Motor_Stop(uint8_t index);
 void Motor_MoveSteps(uint8_t index, int32_t steps, int8_t dir);
 void Motor_MoveAngle(uint8_t index, float angle);
 void Motor_ParseCommand(sUart *bus, sCommRqMsg *rqMsg);
+void Motor_ExecCommand(const sMotorCmd *c);
 
 #ifdef __cplusplus
 }
