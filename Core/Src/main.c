@@ -109,15 +109,25 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-      if (uart1.frameReady ==1) 
-            Motor_ParseCommand(&uart1, &peMsg);
+      if (uart1.frameReady ==1) {
+            while (uart1.rxTail != uart1.rxHead)
+            {
+                uint8_t  t = uart1.rxTail;
+                sUartMsg m = uart1.rxMsg[t];               /* 拷出快照 */
+                uart1.rxTail = (uint8_t)((t + 1U) % UART_RX_MSG_SIZE);
+                Motor_ParseCommand(&m);
+            }
+      }
       
-      if (can1.frameReady ==1) 
-            Motor_ParseCommand(&can1, &peMsg);
-      
-//      Motor_MoveAngle(0, 90);
-      
-//      Motor_ProcessOne(0);
+      if (can1.frameReady ==1) {
+            while (can1.rxTail != can1.rxHead)      /* 队列非空就一直取 */
+            {
+                uint8_t t  = can1.rxTail;
+                sCanMsg  m = can1.rxMsg[t];          /* 拷出快照 */
+                can1.rxTail = (uint8_t)((t + 1U) % CAN_RX_MSG_SIZE);  /* 释放槽位 */
+                Motor_ParseCanMsg(&m);               /* 校验+执行 */
+            }
+      }
       
       HAL_Delay(5);
 

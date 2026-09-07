@@ -76,27 +76,28 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan_)
     while (1)
     {
         next = (uint8_t)((can1.rxHead + 1U) % CAN_RX_MSG_SIZE);
-        full = (next == can1.rxTail);          /* SPSC不变量: head永不越过tail,
-                                                  因此正在解析的rxMsg[tail]槽位绝不会被覆盖 */
+        full = (next == can1.rxTail);      /* SPSC不变量: head永不越过tail,
+                                              消费中的rxMsg[tail]绝不会被覆盖 */
 
-        /* 先判断空位再决定写哪: 满时数据写drop, 硬件FIFO照样被读空 */
+        /* 满时数据写drop, 硬件FIFO照样被读空 */
         dst = full ? drop : can1.rxMsg[can1.rxHead].data;
 
         if (HAL_CAN_GetRxMessage(hcan_, CAN_RX_FIFO0, &hdr, dst) != HAL_OK) {
-            break;                              /* FIFO已空, 退出 */
+            break;                         /* FIFO已空 */
         }
 
-        if (full) { can1.rxOvf++; continue; }   /* 满: 丢新帧保旧帧 */
+        if (full) { can1.rxOvf++; continue; }   /* 丢新帧保旧帧 */
 
-        /* 零拷贝: 数据已由GetRxMessage直写槽位, 只补元信息 */
         p = &can1.rxMsg[can1.rxHead];
         p->id              = (hdr.IDE == CAN_ID_EXT) ? hdr.ExtId : hdr.StdId;
         p->frameFormat     = (hdr.IDE == CAN_ID_EXT) ? 1U : 0U;
         p->remoteTransReq  = (hdr.RTR == CAN_RTR_REMOTE) ? 1U : 0U;
         p->dataLenCode     = (hdr.DLC > 8U) ? 8U : (uint8_t)hdr.DLC;
+        /* data已由GetRxMessage零拷贝直写槽位 */
 
-        can1.rxHead = next;                     /* ★最后才发布写指针 */
+        can1.rxHead = next;            /* ★最后才发布写指针 */
     }
+    can1.frameReady =1;
 }
 
 
@@ -128,6 +129,8 @@ void MX_CAN_Init(void)
     Error_Handler();
   }
   /* USER CODE BEGIN CAN_Init 2 */
+  
+  canFilterConfig(&hcan);
 
   /* USER CODE END CAN_Init 2 */
 

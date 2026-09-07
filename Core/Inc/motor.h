@@ -122,7 +122,8 @@ void Motor_ProcessOne(uint8_t index);
 void Motor_Stop(uint8_t index);
 void Motor_MoveSteps(uint8_t index, int32_t steps, int8_t dir);
 void Motor_MoveAngle(uint8_t index, float angle);
-void Motor_ParseCommand(sUart *bus, sCommRqMsg *rqMsg);
+void Motor_ParseCommand(sUartMsg *bus);
+void Motor_ParseCanMsg(const sCanMsg *m);
 void Motor_ExecCommand(const sMotorCmd *c);
 
 #ifdef __cplusplus

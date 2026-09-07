@@ -31,8 +31,9 @@ extern "C" {
 
 /* USER CODE END Includes */
 
-#define CAN_RX_MSG_SIZE         50
+#define CAN_RX_MSG_SIZE         3
 #define CAN_TX_MSG_SIZE         50
+#define CAN_ID_SLOT_NUM         16
 
 // can status type
 typedef enum

@@ -306,68 +306,51 @@ void Motor_StepHandler(void)
   *           V5\n     速度设为5ms/步
   *           S\n      停止
   */
-void Motor_ParseCommand(sUart *bus, sCommRqMsg *rqMsg)
+void Motor_ParseCommand(sUartMsg *bus)
 {
   /* USER CODE BEGIN Motor_ParseCommand 0 */
 
   /* USER CODE END Motor_ParseCommand 0 */
     
 //    uint8_t idx = 0U;                        /* 默认电机1 */
-    int32_t speed = 0;
+//    int32_t speed = 0;
 //    unsigned long checksum = 0;
     uart1.frameReady = 0;
     uint8_t calcCs = 0;
     sMotorCmd c = {0};
-    
-    memset(rqMsg->rqData, 0, sizeof(rqMsg->rqData));
-    memmove(rqMsg->rqData, bus->rxBuf, bus->rxCnt);
-    
-    rqMsg->length = bus->rxCnt;
-    rqMsg->index = 0;
-    rqMsg->header = rqMsg->rqData[rqMsg->index++];
-    rqMsg->index++;
-    rqMsg->cmd = (rqMsg->rqData[rqMsg->index]<<8) | rqMsg->rqData[rqMsg->index+1];
-    rqMsg->index += 2;
-    rqMsg->motorId = rqMsg->rqData[rqMsg->index++];
-    rqMsg->data2 = (rqMsg->rqData[rqMsg->index]<<8) | rqMsg->rqData[rqMsg->index+1];
-    rqMsg->index += 2;
-    rqMsg->checksum = rqMsg->rqData[rqMsg->index++];
+//    uart1.frameReady = 1;
+//    
+    if (bus->data[0] != 0xAA)    return;
 
-    calcCs = rqMsg->rqData[0];
-    for (uint8_t i = 1; i < 7; i++) {
-        calcCs ^= rqMsg->rqData[i];
-    }
-    if (calcCs != rqMsg->checksum) {
-        /* 校验失败, 丢弃该帧 */
-        return;
-    }
-
-    /* 帧头检查 */
-    if (rqMsg->header != 0xAA) {
-        return;
-    }
-
-    if (rqMsg->motorId >= MOTOR_NUM) {
-        return;
-    }
-
-    c.cmd     = rqMsg->rqData[4];                /* cmd低字节, 见下方说明 */
-    c.motorId = rqMsg->rqData[5];
-    c.data2   = (uint16_t)((rqMsg->rqData[6] << 8) | rqMsg->rqData[7 - 1 + 1]);
+    calcCs = bus->data[0];
+    for (uint8_t i = 1; i < 7; i++) calcCs ^= bus->data[i];
+    if (calcCs != bus->data[7])  return;
+    c.cmd     = bus->data[3];                /* cmd低字节, 见下方说明 */
+    c.motorId = bus->data[4];
+    c.data2   = (uint16_t)((bus->data[5] << 8) | bus->data[6]);
     Motor_ExecCommand(&c);
 }
 
 void Motor_ParseCanMsg(const sCanMsg *m)
 {
     sMotorCmd c = {0};
+    uint8_t calcCs = 0;
+    can1.frameReady = 0;
 
     if (m->frameFormat != 0U || m->remoteTransReq != 0U) return;  /* 只要标准数据帧 */
-    if (m->id < 0x100U || m->id > 0x101U)                return;  /* 0x100/0x101 */
+    if (m->id > 0x100U)                return;  /* 0x100/0x101 */
     if (m->dataLenCode < 3U)                             return;
+    
+    if (m->dataLenCode < 8)  return;
+    if (m->data[0] != 0xAA)    return;
 
-    c.cmd     = m->data[0];                          /* CAN: [0]=cmd [1..2]=data2 */
-    c.motorId = (uint8_t)(m->id - 0x100U);           /* ★CAN的电机号在ID里, 不在数据里 */
-    c.data2   = (uint16_t)((m->data[1] << 8) | m->data[2]);
+    calcCs = m->data[0];
+    for (uint8_t i = 1; i < 7; i++) calcCs ^= m->data[i];
+    if (calcCs != m->data[7])  return;
+
+    c.cmd     = m->data[3];                          /* CAN: [0]=cmd [1..2]=data2 */
+    c.motorId = m->data[4];           /* ★CAN的电机号在ID里, 不在数据里 */
+    c.data2   = (uint16_t)((m->data[5] << 8) | m->data[6]);
     Motor_ExecCommand(&c);
 }
 

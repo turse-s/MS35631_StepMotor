@@ -32,20 +32,24 @@ extern "C" {
 /* USER CODE END Includes */
 
 /* USER CODE BEGIN Private defines */
-#define UART_RX_BUF_SIZE        512
-#define UART_TX_BUF_SIZE        512
-
+#define UART_RX_BUF_SIZE        16
+#define UART_TX_BUF_SIZE        16
+#define UART_RX_MSG_SIZE        8
 /* USER CODE END Private defines */
+
+typedef struct {
+    uint8_t len;
+    uint8_t data[UART_TX_BUF_SIZE];
+} sUartMsg;
 
 typedef struct
 {
-    unsigned char num;
-    unsigned char frameReady; 
-    unsigned short txCnt;
-    unsigned char txBuf[UART_TX_BUF_SIZE + 1];
-    unsigned short rxCnt;
-    unsigned char rxBuf[UART_RX_BUF_SIZE + 1];
-
+    volatile uint8_t  rxHead;                      /* ISR写 */
+    volatile uint8_t  rxTail;                      /* 主循环写 */
+    volatile uint16_t rxOvf;                       /* 溢出计数 */
+    volatile uint16_t rxErr;                       /* 非法帧长计数 */
+    volatile uint16_t frameReady;
+    sUartMsg          rxMsg[UART_RX_MSG_SIZE];
     unsigned char ringBuf[UART_RX_BUF_SIZE +1];
 } sUart;
 
