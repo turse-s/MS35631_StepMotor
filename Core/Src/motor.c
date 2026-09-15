@@ -214,6 +214,7 @@ void Motor_MoveSteps(uint8_t index, int32_t steps, int8_t dir)
 void Motor_MoveAngle(uint8_t index, float angle)
 {
   int32_t steps;
+  int dir;
 
   if (index >= MOTOR_NUM)
   {
@@ -224,8 +225,9 @@ void Motor_MoveAngle(uint8_t index, float angle)
 
   if (steps > 0)
   {
+    dir = (angle >= 0.0f) ? MOTOR_DIR_CW : MOTOR_DIR_CCW;
     Motor_MoveSteps(index, steps,
-                    (angle >= 0.0f) ? MOTOR_DIR_CW : MOTOR_DIR_CCW);
+                    dir);
   }
 }
 
@@ -362,7 +364,7 @@ void Motor_ExecCommand(const sMotorCmd *c)
 
     switch (c->cmd)
     {
-    case 'A': Motor_MoveAngle(c->motorId, (float)c->data2); break;
+    case 'A': Motor_MoveAngle(c->motorId, (float)(int16_t)c->data2); break;
     case 'F': Motor_MoveSteps(c->motorId, (int32_t)c->data2, MOTOR_DIR_CW); break;
     case 'R': Motor_MoveSteps(c->motorId, (int32_t)c->data2, MOTOR_DIR_CCW); break;
     case 'V':
